@@ -1,0 +1,15 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: Trait
+metadata:
+  name: networking
+  namespace: default
+spec:
+  parameters:
+    openAPIV3Schema:
+      properties:
+        ingress:
+          description: Enable ingress
+          type: boolean
+      required:
+        - ingress
+      type: object

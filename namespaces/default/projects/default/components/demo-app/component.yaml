@@ -1,0 +1,42 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: Component
+metadata:
+  labels:
+    openchoreo.dev/project: default
+  name: demo-app
+  namespace: default
+spec:
+  componentType:
+    kind: ComponentType
+    name: deployment/web-service
+  owner:
+    projectName: default
+  parameters:
+    port: 8080
+    replicas: 2
+  traits:
+    - instanceName: data-storage
+      kind: Trait
+      name: persistent-volume
+      parameters:
+        containerName: app
+        mountPath: /var/data
+        volumeName: app-data
+    - instanceName: cache
+      kind: Trait
+      name: emptydir-volume
+      parameters:
+        mounts:
+          - containerName: app
+            mountPath: /tmp/cache
+            readOnly: false
+        volumeName: cache-vol
+    - instanceName: workspace
+      kind: Trait
+      name: emptydir-volume
+      parameters:
+        mounts:
+          - containerName: app
+            mountPath: /tmp/work
+            readOnly: false
+        volumeName: workspace-vol

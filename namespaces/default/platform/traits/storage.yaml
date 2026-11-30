@@ -1,0 +1,18 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: Trait
+metadata:
+  name: storage
+  namespace: default
+spec:
+  parameters:
+    openAPIV3Schema:
+      properties:
+        mountPath:
+          description: Mount path
+          type: string
+        size:
+          default: 10Gi
+          type: string
+      required:
+        - mountPath
+      type: object

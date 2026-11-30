@@ -1,0 +1,13 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ProjectReleaseBinding
+metadata:
+  labels:
+    openchoreo.dev/environment: staging
+    openchoreo.dev/project: doclet
+  name: doclet-staging
+  namespace: default
+spec:
+  environment: staging
+  owner:
+    projectName: doclet
+  projectRelease: doclet-6d675ddbf6

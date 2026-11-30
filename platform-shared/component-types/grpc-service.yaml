@@ -1,0 +1,134 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterComponentType
+metadata:
+  annotations:
+    openchoreo.dev/description: A long-running gRPC service exposed via Gateway API GRPCRoute
+  name: grpc-service
+spec:
+  environmentConfigs:
+    openAPIV3Schema:
+      properties:
+        imagePullPolicy:
+          default: IfNotPresent
+          enum:
+            - Always
+            - IfNotPresent
+            - Never
+          type: string
+        replicas:
+          default: 1
+          minimum: 0
+          type: integer
+      type: object
+  resources:
+    - id: deployment
+      targetPlane: dataplane
+      template:
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          labels: ${metadata.labels}
+          name: ${metadata.name}
+          namespace: ${metadata.namespace}
+        spec:
+          replicas: ${environmentConfigs.replicas}
+          selector:
+            matchLabels: ${metadata.podSelectors}
+          template:
+            metadata:
+              labels: ${metadata.podSelectors}
+            spec:
+              containers:
+                - args: |
+                    ${has(workload.container.args) ? workload.container.args : oc_omit()}
+                  command: |
+                    ${has(workload.container.command) ? workload.container.command : oc_omit()}
+                  env: ${dependencies.toContainerEnvs()}
+                  image: ${workload.container.image}
+                  imagePullPolicy: ${environmentConfigs.imagePullPolicy}
+                  name: main
+    - id: service
+      targetPlane: dataplane
+      template:
+        apiVersion: v1
+        kind: Service
+        metadata:
+          labels: ${metadata.labels}
+          name: ${metadata.componentName}
+          namespace: ${metadata.namespace}
+        spec:
+          ports: ${workload.toServicePorts()}
+          selector: ${metadata.podSelectors}
+          type: ClusterIP
+    - forEach: ${workload.endpoints.transformMap(name, ep, "external" in ep.visibility && ep.type == "gRPC", ep)}
+      id: grpcroute-external
+      targetPlane: dataplane
+      template:
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: GRPCRoute
+        metadata:
+          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "external"})}'
+          name: ${oc_generate_name(metadata.componentName, endpoint.key)}
+          namespace: ${metadata.namespace}
+        spec:
+          hostnames: |
+            ${[gateway.ingress.external.?http, gateway.ingress.external.?https]
+              .filter(g, g.hasValue()).map(g, g.value().host).distinct()
+              .map(h, oc_dns_label(metadata.componentName, endpoint.key, metadata.environmentName, metadata.componentNamespace) + "." + h)}
+          parentRefs:
+            - name: ${gateway.ingress.external.name}
+              namespace: ${gateway.ingress.external.namespace}
+          rules:
+            - backendRefs:
+                - name: ${metadata.componentName}
+                  port: ${endpoint.value.port}
+              matches: |-
+                ${workload.toEndpointResources(endpoint.key).hasValue()
+                  ? workload.toEndpointResources(endpoint.key).value().map(r,
+                      {"method": {"type": "Exact", "service": r.service, "method": r.method}})
+                  : oc_omit()}
+      var: endpoint
+    - forEach: ${workload.endpoints.transformMap(name, ep, "internal" in ep.visibility && ep.type == "gRPC", ep)}
+      id: grpcroute-internal
+      targetPlane: dataplane
+      template:
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: GRPCRoute
+        metadata:
+          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "internal"})}'
+          name: ${oc_generate_name(metadata.componentName, endpoint.key, "internal")}
+          namespace: ${metadata.namespace}
+        spec:
+          hostnames: |
+            ${[gateway.ingress.internal.?http, gateway.ingress.internal.?https]
+              .filter(g, g.hasValue()).map(g, g.value().host).distinct()
+              .map(h, oc_dns_label(metadata.componentName, endpoint.key, metadata.environmentName, metadata.componentNamespace) + "." + h)}
+          parentRefs:
+            - name: ${gateway.ingress.internal.name}
+              namespace: ${gateway.ingress.internal.namespace}
+          rules:
+            - backendRefs:
+                - name: ${metadata.componentName}
+                  port: ${endpoint.value.port}
+              matches: |-
+                ${workload.toEndpointResources(endpoint.key).hasValue()
+                  ? workload.toEndpointResources(endpoint.key).value().map(r,
+                      {"method": {"type": "Exact", "service": r.service, "method": r.method}})
+                  : oc_omit()}
+      var: endpoint
+  validations:
+    - message: grpc-service components must have at least one endpoint.
+      rule: ${size(workload.endpoints) > 0}
+    - message: grpc-service only supports endpoints of type gRPC.
+      rule: ${workload.endpoints.all(name, ep, ep.type == "gRPC")}
+    - message: Endpoints with 'external' visibility require gateway.ingress.external to be configured.
+      rule: |-
+        ${workload.endpoints.exists(name, ep, "external" in ep.visibility)
+          ? has(gateway.ingress) && has(gateway.ingress.external)
+          : true}
+    - message: Endpoints with 'internal' visibility require gateway.ingress.internal to be configured.
+      rule: |-
+        ${workload.endpoints.exists(name, ep, "internal" in ep.visibility)
+          ? has(gateway.ingress) && has(gateway.ingress.internal)
+          : true}
+  workloadType: deployment

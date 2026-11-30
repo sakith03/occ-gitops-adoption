@@ -13,5 +13,5 @@ spec:
   owner:
     componentName: vocalyx-frontend
     projectName: project01
-  releaseName: vocalyx-frontend-6bf8569bb5
+  releaseName: vocalyx-frontend-5bf94cd955
   state: Active

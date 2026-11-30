@@ -1,0 +1,9 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: DeploymentPipeline
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/name: openchoreo
+  name: deploymentpipeline-sample
+  namespace: default
+spec: {}

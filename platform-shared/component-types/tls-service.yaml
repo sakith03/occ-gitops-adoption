@@ -1,0 +1,116 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterComponentType
+metadata:
+  annotations:
+    openchoreo.dev/description: A long-running service exposed via Gateway API TLSRoute (SNI passthrough; the workload terminates TLS)
+  name: tls-service
+spec:
+  environmentConfigs:
+    openAPIV3Schema:
+      properties:
+        gatewaySectionName:
+          default: tls-passthrough
+          description: Name of the Gateway listener configured with tls.mode=Passthrough.
+          type: string
+        imagePullPolicy:
+          default: IfNotPresent
+          enum:
+            - Always
+            - IfNotPresent
+            - Never
+          type: string
+        replicas:
+          default: 1
+          minimum: 0
+          type: integer
+      type: object
+  resources:
+    - id: deployment
+      targetPlane: dataplane
+      template:
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          labels: ${metadata.labels}
+          name: ${metadata.name}
+          namespace: ${metadata.namespace}
+        spec:
+          replicas: ${environmentConfigs.replicas}
+          selector:
+            matchLabels: ${metadata.podSelectors}
+          template:
+            metadata:
+              labels: ${metadata.podSelectors}
+            spec:
+              containers:
+                - args: |
+                    ${has(workload.container.args) ? workload.container.args : oc_omit()}
+                  command: |
+                    ${has(workload.container.command) ? workload.container.command : oc_omit()}
+                  env: ${dependencies.toContainerEnvs()}
+                  image: ${workload.container.image}
+                  imagePullPolicy: ${environmentConfigs.imagePullPolicy}
+                  name: main
+                  volumeMounts: ${configurations.toContainerVolumeMounts() + dependencies.toContainerVolumeMounts()}
+              volumes: ${configurations.toVolumes() + dependencies.toVolumes()}
+    - id: service
+      targetPlane: dataplane
+      template:
+        apiVersion: v1
+        kind: Service
+        metadata:
+          labels: ${metadata.labels}
+          name: ${metadata.componentName}
+          namespace: ${metadata.namespace}
+        spec:
+          ports: ${workload.toServicePorts()}
+          selector: ${metadata.podSelectors}
+          type: ClusterIP
+    - forEach: ${workload.endpoints.transformMap(name, ep, "external" in ep.visibility, ep)}
+      id: tlsroute-external
+      targetPlane: dataplane
+      template:
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: TLSRoute
+        metadata:
+          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "external", "openchoreo.dev/tls-mode": "passthrough"})}'
+          name: ${oc_generate_name(metadata.componentName, endpoint.key)}
+          namespace: ${metadata.namespace}
+        spec:
+          hostnames: |
+            ${[gateway.ingress.external.?http, gateway.ingress.external.?https, gateway.ingress.external.?tls]
+              .filter(g, g.hasValue()).map(g, g.value().host).distinct()
+              .map(h, metadata.environmentName + "-" + metadata.componentNamespace + "." + h)}
+          parentRefs:
+            - name: ${gateway.ingress.external.name}
+              namespace: ${gateway.ingress.external.namespace}
+              sectionName: ${environmentConfigs.gatewaySectionName}
+          rules:
+            - backendRefs:
+                - name: ${metadata.componentName}
+                  port: ${endpoint.value.port}
+      var: endpoint
+    - forEach: ${configurations.toConfigFileList()}
+      id: file-config
+      targetPlane: dataplane
+      template:
+        apiVersion: v1
+        data:
+          ${config.name}: |
+            ${config.value}
+        kind: ConfigMap
+        metadata:
+          name: ${config.resourceName}
+          namespace: ${metadata.namespace}
+      var: config
+  validations:
+    - message: tls-service components must have at least one endpoint.
+      rule: ${size(workload.endpoints) > 0}
+    - message: tls-service supports endpoint types TCP, HTTP, GraphQL, Websocket, and gRPC.
+      rule: ${workload.endpoints.all(name, ep, ep.type in ["TCP", "HTTP", "GraphQL", "Websocket", "gRPC"])}
+    - message: Endpoints with 'external' visibility require gateway.ingress.external to be configured.
+      rule: |-
+        ${workload.endpoints.exists(name, ep, "external" in ep.visibility)
+          ? has(gateway.ingress) && has(gateway.ingress.external)
+          : true}
+  workloadType: deployment

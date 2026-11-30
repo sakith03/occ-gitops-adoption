@@ -1,0 +1,29 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ReleaseBinding
+metadata:
+  labels:
+    openchoreo.dev/component: demo-app
+    openchoreo.dev/project: default
+  name: demo-app-development
+  namespace: default
+spec:
+  componentTypeEnvironmentConfigs:
+    resources:
+      limits:
+        cpu: 200m
+        memory: 256Mi
+      requests:
+        cpu: 50m
+        memory: 128Mi
+  environment: dev
+  owner:
+    componentName: demo-app
+    projectName: default
+  state: Active
+  traitEnvironmentConfigs:
+    data-storage:
+      size: 5Gi
+      storageClass: standard
+    workspace:
+      medium: ""
+      sizeLimit: 1Gi

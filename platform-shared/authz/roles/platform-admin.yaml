@@ -1,0 +1,11 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterAuthzRole
+metadata:
+  labels:
+    app.kubernetes.io/name: openchoreo
+    openchoreo.dev/internal: "false"
+  name: platform-admin
+spec:
+  actions:
+    - '*'
+  description: Platform administrator with full access to all resources

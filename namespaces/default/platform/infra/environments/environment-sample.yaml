@@ -1,0 +1,13 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: Environment
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/name: openchoreo
+  name: environment-sample
+  namespace: default
+spec:
+  dataPlaneRef:
+    kind: DataPlane
+    name: default
+  gateway: {}

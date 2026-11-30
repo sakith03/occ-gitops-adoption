@@ -14,6 +14,7 @@ spec:
       basePath: /
       displayName: Members REST API
       port: 8080
+      protocol: HTTP
       schema:
         content: |
           {

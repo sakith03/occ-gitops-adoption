@@ -1,0 +1,17 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: Resource
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/name: openchoreo
+    openchoreo.dev/project: default
+  name: resource-sample
+  namespace: default
+spec:
+  owner:
+    projectName: default
+  parameters:
+    image: nginx:1.27-alpine
+  type:
+    kind: ClusterResourceType
+    name: clusterresourcetype-sample

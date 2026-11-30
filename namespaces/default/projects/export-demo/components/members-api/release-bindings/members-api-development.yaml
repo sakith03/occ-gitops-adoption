@@ -11,7 +11,7 @@ spec:
   owner:
     componentName: members-api
     projectName: export-demo
-  releaseName: members-api-55f557d775
+  releaseName: members-api-6cf64856b5
   state: Active
   workloadOverrides:
     container:

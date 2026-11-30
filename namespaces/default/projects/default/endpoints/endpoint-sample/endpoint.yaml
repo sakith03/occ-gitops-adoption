@@ -1,0 +1,32 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: Endpoint
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/name: openchoreo
+    openchoreo.dev/project: default
+  name: endpoint-sample
+  namespace: default
+spec:
+  backendRefs:
+    - component:
+        endpoint: http
+        name: greeter
+      kind: Component
+      name: stable
+      weight: 90
+    - component:
+        endpoint: http
+        name: greeter-v2
+      kind: Component
+      name: canary
+      weight: 10
+  owner:
+    projectName: default
+  parameters:
+    pathPrefix: /greeter
+  type:
+    kind: ClusterEndpointType
+    name: clusterendpointtype-sample
+  visibility:
+    - external

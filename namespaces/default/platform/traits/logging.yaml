@@ -1,0 +1,18 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: Trait
+metadata:
+  name: logging
+  namespace: default
+spec:
+  parameters:
+    openAPIV3Schema:
+      properties:
+        level:
+          default: info
+          enum:
+            - debug
+            - info
+            - warn
+            - error
+          type: string
+      type: object

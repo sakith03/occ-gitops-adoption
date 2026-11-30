@@ -1,0 +1,43 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ObservabilityAlertsNotificationChannel
+metadata:
+  name: email-notification-channel-development
+  namespace: default
+spec:
+  emailConfig:
+    from: notifications@openchoreo.dev
+    fromName: OpenChoreo Alerts
+    smtp:
+      auth:
+        password:
+          secretKeyRef:
+            key: password
+            name: email-notification-channel-development-smtp-auth
+        username:
+          secretKeyRef:
+            key: username
+            name: email-notification-channel-development-smtp-auth
+      host: mail.acme.com
+      port: 587
+      tls:
+        insecureSkipVerify: true
+    template:
+      body: |
+        Alert triggered for your OpenChoreo observability alert rule: ${alertName}
+        Triggered at: ${alertTimestamp} UTC
+        Severity: ${alertSeverity}
+        Description: ${alertDescription}
+        Value: ${alertValue}
+        Threshold: ${alertThreshold}
+        Type: ${alertType}
+        Component: ${component}
+        Project: ${project}
+        Environment: ${environment}
+        Enabled AI Root Cause Analysis: ${triggerAiRca}
+      contentType: text/plain
+      subject: OpenChoreo Observability Alert Notification - ${alertName}
+    to:
+      - openchoreo-devops-group@acme.com
+  environment: development
+  isEnvDefault: true
+  type: email

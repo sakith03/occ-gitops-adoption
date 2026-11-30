@@ -1,0 +1,22 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterAuthzRoleBinding
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/name: openchoreo
+    openchoreo.dev/internal: "false"
+  name: platform-admins-binding
+spec:
+  effect: allow
+  entitlement:
+    claim: groups
+    value: admins
+  roleMappings:
+    - roleRef:
+        kind: ClusterAuthzRole
+        name: platform-admin
+      scope: {}
+    - roleRef:
+        kind: ClusterAuthzRole
+        name: audit-viewer
+      scope: {}

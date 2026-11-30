@@ -1,0 +1,13 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ProjectReleaseBinding
+metadata:
+  labels:
+    openchoreo.dev/environment: production
+    openchoreo.dev/project: doclet
+  name: doclet-production
+  namespace: default
+spec:
+  environment: production
+  owner:
+    projectName: doclet
+  projectRelease: doclet-6d675ddbf6

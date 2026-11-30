@@ -1,0 +1,12 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ObservabilityPlane
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/name: openchoreo
+  name: observabilityplane-sample
+  namespace: default
+spec:
+  clusterAgent:
+    clientCA: {}
+  observerURL: ""

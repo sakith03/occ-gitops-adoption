@@ -1,0 +1,21 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ObservabilityAlertsNotificationChannel
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/name: openchoreo
+  name: observabilityalertsnotificationchannel-webhook-sample
+  namespace: default
+spec:
+  environment: development
+  type: webhook
+  webhookConfig:
+    headers:
+      Authorization:
+        value: Bearer your-token-here
+      X-Custom-Header:
+        valueFrom:
+          secretKeyRef:
+            key: api-key
+            name: observability-sample-webhook-auth
+    url: https://example.com/webhook/alerts

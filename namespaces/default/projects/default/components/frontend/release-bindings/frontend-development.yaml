@@ -13,5 +13,5 @@ spec:
   owner:
     componentName: frontend
     projectName: default
-  releaseName: frontend-698d6bd94d
+  releaseName: frontend-697c457d46
   state: Active

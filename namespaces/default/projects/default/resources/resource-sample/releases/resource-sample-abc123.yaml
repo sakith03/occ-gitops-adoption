@@ -1,0 +1,59 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ResourceRelease
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/name: openchoreo
+  name: resource-sample-abc123
+  namespace: default
+spec:
+  owner:
+    projectName: default
+    resourceName: resource-sample
+  parameters:
+    image: nginx:1.27-alpine
+  resourceType:
+    kind: ClusterResourceType
+    name: clusterresourcetype-sample
+    spec:
+      environmentConfigs:
+        openAPIV3Schema:
+          properties:
+            replicas:
+              default: 1
+              type: integer
+          type: object
+      outputs:
+        - name: host
+          value: ${metadata.name}.${metadata.namespace}.svc.cluster.local
+        - name: port
+          value: "80"
+      parameters:
+        openAPIV3Schema:
+          properties:
+            image:
+              default: nginx:1.27-alpine
+              type: string
+          type: object
+      resources:
+        - id: deployment
+          template:
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+              name: ${metadata.name}
+              namespace: ${metadata.namespace}
+            spec:
+              replicas: ${environmentConfigs.replicas}
+              selector:
+                matchLabels:
+                  app: ${metadata.name}
+              template:
+                metadata:
+                  labels:
+                    app: ${metadata.name}
+                spec:
+                  containers:
+                    - image: ${parameters.image}
+                      name: app
+      retainPolicy: Delete

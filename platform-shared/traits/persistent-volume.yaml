@@ -1,0 +1,68 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterTrait
+metadata:
+  name: persistent-volume
+spec:
+  creates:
+    - targetPlane: dataplane
+      template:
+        apiVersion: v1
+        kind: PersistentVolumeClaim
+        metadata:
+          name: ${metadata.name}-${trait.instanceName}
+          namespace: ${metadata.namespace}
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: ${environmentConfigs.size}
+          storageClassName: ${environmentConfigs.storageClass}
+  environmentConfigs:
+    openAPIV3Schema:
+      properties:
+        size:
+          default: 10Gi
+          type: string
+        storageClass:
+          default: local-path
+          type: string
+      type: object
+  parameters:
+    openAPIV3Schema:
+      properties:
+        containerName:
+          default: main
+          type: string
+        mountPath:
+          type: string
+        volumeName:
+          type: string
+      required:
+        - volumeName
+        - mountPath
+      type: object
+  patches:
+    - operations:
+        - op: add
+          path: /spec/template/spec/volumes/-
+          value:
+            name: ${parameters.volumeName}
+            persistentVolumeClaim:
+              claimName: ${metadata.name}-${trait.instanceName}
+      target:
+        group: apps
+        kind: Deployment
+        version: v1
+      targetPlane: dataplane
+    - operations:
+        - op: add
+          path: /spec/template/spec/containers/[?(@.name=='${parameters.containerName}')]/volumeMounts/-
+          value:
+            mountPath: ${parameters.mountPath}
+            name: ${parameters.volumeName}
+      target:
+        group: apps
+        kind: Deployment
+        version: v1
+      targetPlane: dataplane

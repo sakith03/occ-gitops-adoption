@@ -1,0 +1,19 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ResourceReleaseBinding
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/name: openchoreo
+    openchoreo.dev/project: default
+    openchoreo.dev/resource: resource-sample
+  name: resource-sample-development
+  namespace: default
+spec:
+  environment: development
+  owner:
+    projectName: default
+    resourceName: resource-sample
+  resourceRelease: resource-sample-abc123
+  resourceTypeEnvironmentConfigs:
+    replicas: 1
+  retainPolicy: Delete

@@ -1,0 +1,54 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterEndpointType
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/name: openchoreo
+  name: clusterendpointtype-sample
+spec:
+  parameters:
+    openAPIV3Schema:
+      properties:
+        pathPrefix:
+          default: /
+          type: string
+      type: object
+  resources:
+    - id: httproute-external
+      includeWhen: ${"external" in visibility}
+      targetPlane: dataplane
+      template:
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata:
+          labels: ${metadata.labels}
+          name: ${oc_generate_name(metadata.endpointName, "external")}
+          namespace: ${metadata.namespace}
+        spec:
+          hostnames: |
+            ${[gateway.ingress.external.?http, gateway.ingress.external.?https]
+              .filter(g, g.hasValue()).map(g, g.value().host).distinct()
+              .map(h, metadata.environmentName + "-" + metadata.endpointName + "." + h)}
+          parentRefs:
+            - name: ${gateway.ingress.external.name}
+              namespace: ${gateway.ingress.external.namespace}
+          rules:
+            - backendRefs: |
+                ${backends.filter(b, b.serviceName != "")
+                  .map(b, {"name": b.serviceName, "port": b.port, "weight": b.weight})}
+              matches:
+                - path:
+                    type: PathPrefix
+                    value: ${parameters.pathPrefix}
+  urls:
+    external:
+      host: ${metadata.environmentName}-${metadata.endpointName}.${gateway.ingress.external.http.host}
+      includeWhen: ${gateway.?ingress.?external.?http.hasValue()}
+      path: ${parameters.pathPrefix}
+      port: ${gateway.ingress.external.http.port}
+      scheme: http
+      security:
+        scheme: none
+  validations:
+    - message: External visibility routes to each backend component's own Service, and a backend's ComponentType renders none; use an EndpointType that renders its own Service.
+      rule: ${!("external" in visibility) || backends.all(b, b.weight == 0 || b.serviceName != "")}

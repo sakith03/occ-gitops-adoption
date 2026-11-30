@@ -1,0 +1,63 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ObservabilityAlertsNotificationChannel
+metadata:
+  name: webhook-notification-channel-development
+  namespace: default
+spec:
+  environment: development
+  type: webhook
+  webhookConfig:
+    headers:
+      Content-Type:
+        value: application/json
+    payloadTemplate: |
+      {
+        "text": "Alert: ${alertName}",
+        "blocks": [
+          {
+            "type": "header",
+            "text": {
+              "type": "plain_text",
+              "text": "OpenChoreo Alert: ${alertName}"
+            }
+          },
+          {
+            "type": "section",
+            "fields": [
+              {
+                "type": "mrkdwn",
+                "text": "*Severity:*\n${alertSeverity}"
+              },
+              {
+                "type": "mrkdwn",
+                "text": "*Value:*\n${alertValue}"
+              },
+              {
+                "type": "mrkdwn",
+                "text": "*Threshold:*\n${alertThreshold}"
+              },
+              {
+                "type": "mrkdwn",
+                "text": "*Component:*\n${component}"
+              }
+            ]
+          },
+          {
+            "type": "section",
+            "text": {
+              "type": "mrkdwn",
+              "text": "*Description:*\n${alertDescription}"
+            }
+          },
+          {
+            "type": "context",
+            "elements": [
+              {
+                "type": "mrkdwn",
+                "text": "Project: ${project} | Environment: ${environment} | Time: ${alertTimestamp}"
+              }
+            ]
+          }
+        ]
+      }
+    url: https://webhook.example.com

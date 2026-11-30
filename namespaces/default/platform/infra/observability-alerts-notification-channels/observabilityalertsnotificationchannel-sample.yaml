@@ -1,0 +1,36 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ObservabilityAlertsNotificationChannel
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/name: openchoreo
+  name: observabilityalertsnotificationchannel-sample
+  namespace: default
+spec:
+  emailConfig:
+    from: test@example.com
+    fromName: OpenChoreo Alerts
+    smtp:
+      auth:
+        password:
+          secretKeyRef:
+            key: password
+            name: observability-sample-smtp-auth
+        username:
+          secretKeyRef:
+            key: username
+            name: observability-sample-smtp-auth
+      host: smtp.example.com
+      port: 587
+      tls:
+        insecureSkipVerify: true
+    template:
+      body: |-
+        Alert: ${alert.name} triggered at ${alert.startsAt}.
+        Summary: ${alert.description}
+      contentType: text/plain
+      subject: '[${alert.severity}] - ${alert.name} Triggered'
+    to:
+      - test@example.com
+  environment: development
+  type: email

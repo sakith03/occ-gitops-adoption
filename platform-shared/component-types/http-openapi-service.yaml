@@ -1,0 +1,127 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: ClusterComponentType
+metadata:
+  annotations:
+    openchoreo.dev/description: An HTTP service whose Gateway API HTTPRoute is generated from the endpoint's OpenAPI schema
+  name: http-openapi-service
+spec:
+  environmentConfigs:
+    openAPIV3Schema:
+      properties:
+        imagePullPolicy:
+          default: IfNotPresent
+          enum:
+            - Always
+            - IfNotPresent
+            - Never
+          type: string
+        replicas:
+          default: 1
+          minimum: 0
+          type: integer
+      type: object
+  resources:
+    - id: deployment
+      targetPlane: dataplane
+      template:
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          labels: ${metadata.labels}
+          name: ${metadata.name}
+          namespace: ${metadata.namespace}
+        spec:
+          replicas: ${environmentConfigs.replicas}
+          selector:
+            matchLabels: ${metadata.podSelectors}
+          template:
+            metadata:
+              labels: ${metadata.podSelectors}
+            spec:
+              containers:
+                - args: |
+                    ${has(workload.container.args) ? workload.container.args : oc_omit()}
+                  command: |
+                    ${has(workload.container.command) ? workload.container.command : oc_omit()}
+                  env: ${dependencies.toContainerEnvs()}
+                  image: ${workload.container.image}
+                  imagePullPolicy: ${environmentConfigs.imagePullPolicy}
+                  name: main
+    - id: service
+      targetPlane: dataplane
+      template:
+        apiVersion: v1
+        kind: Service
+        metadata:
+          labels: ${metadata.labels}
+          name: ${metadata.componentName}
+          namespace: ${metadata.namespace}
+        spec:
+          ports: ${workload.toServicePorts()}
+          selector: ${metadata.podSelectors}
+          type: ClusterIP
+    - forEach: ${workload.endpoints.transformMap(name, ep, "external" in ep.visibility && ep.type == "HTTP", ep)}
+      id: httproute-external
+      targetPlane: dataplane
+      template:
+        apiVersion: gateway.networking.k8s.io/v1
+        kind: HTTPRoute
+        metadata:
+          annotations:
+            openchoreo.dev/endpoint-base-path: /${metadata.componentName}-${endpoint.key}
+          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "external"})}'
+          name: ${oc_generate_name(metadata.componentName, endpoint.key)}
+          namespace: ${metadata.namespace}
+        spec:
+          hostnames: |
+            ${[gateway.ingress.external.?http, gateway.ingress.external.?https]
+              .filter(g, g.hasValue()).map(g, g.value().host).distinct()
+              .map(h, metadata.environmentName + "-" + metadata.componentNamespace + "." + h)}
+          parentRefs:
+            - name: ${gateway.ingress.external.name}
+              namespace: ${gateway.ingress.external.namespace}
+          rules: |-
+            ${workload.toEndpointResources(endpoint.key).orValue([]).map(r, {
+                "matches": [{
+                  "path": {
+                    "type": r.path.contains("{") ? "RegularExpression" : "Exact",
+                    "value": r.path.contains("{")
+                      ? ("/" + metadata.componentName + "-" + endpoint.key + r.path).split("/").map(s, s.startsWith("{") ? "[^/]+" : s).join("/")
+                      : "/" + metadata.componentName + "-" + endpoint.key + r.path
+                  },
+                  "method": r.method
+                }],
+                "backendRefs": [{"name": metadata.componentName, "port": endpoint.value.port}]
+              })}
+      var: endpoint
+    - forEach: ${workload.endpoints.transformMap(name, ep, "external" in ep.visibility && ep.type == "HTTP", ep)}
+      id: trafficpolicy-external
+      targetPlane: dataplane
+      template:
+        apiVersion: gateway.kgateway.dev/v1alpha1
+        kind: TrafficPolicy
+        metadata:
+          labels: '${oc_merge(metadata.labels, {"openchoreo.dev/endpoint-name": endpoint.key, "openchoreo.dev/endpoint-visibility": "external"})}'
+          name: ${oc_generate_name(metadata.componentName, endpoint.key, "rewrite")}
+          namespace: ${metadata.namespace}
+        spec:
+          targetRefs:
+            - group: gateway.networking.k8s.io
+              kind: HTTPRoute
+              name: ${oc_generate_name(metadata.componentName, endpoint.key)}
+          urlRewrite:
+            pathRegex:
+              pattern: ${"^/" + metadata.componentName + "-" + endpoint.key + "(/.*)?$"}
+              substitution: ${endpoint.value.?basePath.orValue("") + "\\1"}
+      var: endpoint
+  validations:
+    - message: http-openapi-service components must have at least one endpoint.
+      rule: ${size(workload.endpoints) > 0}
+    - message: http-openapi-service only supports endpoints of type HTTP.
+      rule: ${workload.endpoints.all(name, ep, ep.type == "HTTP")}
+    - message: Endpoints with 'external' visibility require gateway.ingress.external to be configured.
+      rule: |-
+        ${workload.endpoints.exists(name, ep, "external" in ep.visibility)
+          ? has(gateway.ingress) && has(gateway.ingress.external)
+          : true}
+  workloadType: deployment

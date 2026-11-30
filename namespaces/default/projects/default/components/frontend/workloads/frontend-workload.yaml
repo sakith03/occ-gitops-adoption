@@ -17,6 +17,7 @@ spec:
   endpoints:
     endpoint-1:
       port: 3000
+      protocol: HTTP
       type: HTTP
       visibility:
         - external

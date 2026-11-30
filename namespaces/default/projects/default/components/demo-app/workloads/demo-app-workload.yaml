@@ -1,0 +1,41 @@
+apiVersion: openchoreo.dev/v1alpha1
+kind: Workload
+metadata:
+  labels:
+    openchoreo.dev/component: demo-app
+    openchoreo.dev/project: default
+  name: demo-app-workload
+  namespace: default
+spec:
+  container:
+    env:
+      - key: LOG_LEVEL
+        value: info
+      - key: DATABASE_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            key: password
+            name: database-secret
+    files:
+      - key: application.toml
+        mountPath: /conf
+        value: |
+          schema_generation:
+            enable: true
+      - key: gitPAT
+        mountPath: /conf
+        valueFrom:
+          secretKeyRef:
+            key: gitPAT
+            name: github-pat-secret
+    image: nginx:1.25-alpine
+  endpoints:
+    http:
+      port: 80
+      protocol: HTTP
+      type: HTTP
+      visibility:
+        - external
+  owner:
+    componentName: demo-app
+    projectName: default
