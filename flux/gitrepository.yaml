@@ -8,5 +8,5 @@ spec:
   url: https://github.com/sakith03/occ-gitops-adoption.git
   ref:
     branch: main
-  # secretRef:            # uncomment for a private repo
+  # secretRef:            
   #   name: git-credentials
