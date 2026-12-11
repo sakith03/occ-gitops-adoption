@@ -2,7 +2,7 @@ apiVersion: openchoreo.dev/v1alpha1
 kind: Project
 metadata:
   annotations:
-    openchoreo.dev/display-name: project02
+    openchoreo.dev/display-name: project02 //display name of the project
   name: project02
   namespace: exporter
 spec:
